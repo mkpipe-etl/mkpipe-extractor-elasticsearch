@@ -49,7 +49,7 @@ class ElasticsearchExtractor(BaseExtractor, variant='elasticsearch'):
             if table.filter_upper_bound is not None:
                 range_cond['lt'] = table.filter_upper_bound
             query = {'range': {table.iterate_column: range_cond}}
-            write_mode = 'overwrite'
+            write_mode = 'append'
         elif table.replication_method.value == 'incremental' and last_point and table.iterate_column:
             query = {'range': {table.iterate_column: {'gt': last_point}}}
             write_mode = 'append'
