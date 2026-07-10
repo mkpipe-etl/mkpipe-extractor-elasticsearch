@@ -41,6 +41,8 @@ class ElasticsearchExtractor(BaseExtractor, variant='elasticsearch'):
         index = table.name
         query = {'match_all': {}}
         has_static_bounds = table.filter_lower_bound is not None or table.filter_upper_bound is not None
+        columns = table.iterate_columns
+        is_multi = table.is_multi_iterate_column
 
         if table.replication_method.value == 'incremental' and table.iterate_column and has_static_bounds:
             range_cond = {}
@@ -48,10 +50,16 @@ class ElasticsearchExtractor(BaseExtractor, variant='elasticsearch'):
                 range_cond['gte'] = table.filter_lower_bound
             if table.filter_upper_bound is not None:
                 range_cond['lt'] = table.filter_upper_bound
-            query = {'range': {table.iterate_column: range_cond}}
+            if is_multi:
+                query = {'bool': {'should': [{'range': {col: range_cond}} for col in columns], 'minimum_should_match': 1}}
+            else:
+                query = {'range': {columns[0]: range_cond}}
             write_mode = 'append'
         elif table.replication_method.value == 'incremental' and last_point and table.iterate_column:
-            query = {'range': {table.iterate_column: {'gt': last_point}}}
+            if is_multi:
+                query = {'bool': {'should': [{'range': {col: {'gte': last_point}}} for col in columns], 'minimum_should_match': 1}}
+            else:
+                query = {'range': {columns[0]: {'gte': last_point}}}
             write_mode = 'append'
         else:
             write_mode = 'overwrite'
@@ -98,7 +106,11 @@ class ElasticsearchExtractor(BaseExtractor, variant='elasticsearch'):
         last_point_value = None
         if table.replication_method.value == 'incremental' and table.iterate_column:
             from pyspark.sql import functions as F
-            row = df.agg(F.max(table.iterate_column).alias('max_val')).first()
+            if is_multi:
+                max_expr = F.greatest(*[F.max(F.col(c)) for c in columns])
+                row = df.select(max_expr.alias('max_val')).first()
+            else:
+                row = df.agg(F.max(columns[0]).alias('max_val')).first()
             if row and row['max_val'] is not None:
                 last_point_value = str(row['max_val'])
 

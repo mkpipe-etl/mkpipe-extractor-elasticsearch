@@ -101,7 +101,7 @@ By default, a single scroll session reads all documents sequentially. Setting `p
 | `name` | string | required | Elasticsearch index name |
 | `target_name` | string | required | Destination table name |
 | `replication_method` | `full` / `incremental` | `full` | Replication strategy |
-| `iterate_column` | string | — | Field used for incremental range filter |
+| `iterate_column` | string or list | — | Field(s) for incremental range filter. String for single field, list for multi-field OR logic |
 | `partitions_count` | int | `1` | Number of parallel scroll slices |
 | `fetchsize` | int | `10000` | Documents per scroll batch |
 | `tags` | list | `[]` | Tags for selective pipeline execution |
