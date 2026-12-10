@@ -2,10 +2,10 @@ from setuptools import setup, find_packages
 
 setup(
     name='mkpipe-extractor-elasticsearch',
-    version='0.4.0',
+    version='0.5.0',
     license='Apache License 2.0',
     packages=find_packages(),
-    install_requires=['mkpipe', 'elasticsearch>=8.0'],
+    install_requires=['mkpipe>=0.36.1', 'elasticsearch>=8.0'],
     include_package_data=True,
     entry_points={
         'mkpipe.extractors': [

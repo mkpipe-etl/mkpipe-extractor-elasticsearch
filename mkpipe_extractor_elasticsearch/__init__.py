@@ -17,6 +17,10 @@ class ElasticsearchExtractor(BaseExtractor, variant='elasticsearch'):
         self.scheme = connection.extra.get('scheme', 'http')
         self.api_key = connection.api_key
 
+    def detect_tz_aware(self, table, spark):
+        """Elasticsearch date fields are instants."""
+        return table.iterate_column_type == 'datetime'
+
     def extract(self, table: TableConfig, spark, last_point: Optional[str] = None) -> ExtractResult:
         logger.info({
             'table': table.target_name,
@@ -56,6 +60,7 @@ class ElasticsearchExtractor(BaseExtractor, variant='elasticsearch'):
                 query = {'range': {columns[0]: range_cond}}
             write_mode = 'append'
         elif table.replication_method.value == 'incremental' and last_point and table.iterate_column:
+            last_point = self.normalize_watermark(last_point, table, spark)
             if is_multi:
                 query = {'bool': {'should': [{'range': {col: {'gte': last_point}}} for col in columns], 'minimum_should_match': 1}}
             else:
@@ -108,7 +113,7 @@ class ElasticsearchExtractor(BaseExtractor, variant='elasticsearch'):
             values = [pdf[c].max() for c in columns]
             values = [v for v in values if v is not None and not pd.isna(v)]
             if values:
-                last_point_value = str(max(values))
+                last_point_value = self.format_watermark(max(values), table, spark)
 
         logger.info({
             'table': table.target_name,
